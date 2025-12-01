@@ -1,0 +1,95 @@
+In [1]: from django.db.models import Q,F
+
+
+In [2]: from app1.models import Product
+
+In [3]: Product.objects.create(name="iPhone", price=1200, quantity=5)
+In [3]: Product.objects.create(name="iPhone", price=1200, quantity=5)
+In [3]: Product.objects.create(name="iPhone", price=1200, quantity=5)
+   ...: Product.objects.create(name="Samsung Phone", price=450, quantity=20)
+   ...: Product.objects.create(name="Xiaomi Phone", price=300, quantity=8)
+   ...: Product.objects.create(name="Headphones", price=80, quantity=3)
+   ...: Product.objects.create(name="Keyboard", price=40, quantity=15)
+   ...: Product.objects.create(name="Mouse", price=25, quantity=50)
+   ...: Product.objects.create(name="Gaming Phone Ultra", price=520, quantity=2)
+   ...: Product.objects.create(name="Monitor", price=150, quantity=7)
+   ...: Product.objects.create(name="Charger", price=10, quantity=100)
+   ...: Product.objects.create(name="Phone Case", price=12, quantity=200)
+   ...:
+Out[3]: <Product: Phone Case>
+
+In [4]: products_price_quantity = Product.objects.filter(Q(price__gt=50) | Q(quantity__lt=10))
+   ...: list(products_price_quantity.values())
+   ...:
+Out[4]: 
+[{'id': 1, 'name': 'iPhone', 'price': Decimal('1200.00'), 'quantity': 5},
+ {'id': 2,
+  'name': 'Samsung Phone',
+  'price': Decimal('450.00'),
+  'quantity': 20},
+ {'id': 3, 'name': 'Xiaomi Phone', 'price': Decimal('300.00'), 'quantity': 8},
+ {'id': 4, 'name': 'Headphones', 'price': Decimal('80.00'), 'quantity': 3},
+ {'id': 7,
+  'name': 'Gaming Phone Ultra',
+  'price': Decimal('520.00'),
+  'quantity': 2},
+ {'id': 8, 'name': 'Monitor', 'price': Decimal('150.00'), 'quantity': 7}]
+
+In [5]: products_name_price_range = Product.objects.filter(
+   ...:     Q(name__icontains='phone') & Q(price__gte=100) & Q(price__lte=500)
+   ...: )
+   ...: list(products_name_price_range.values())
+   ...:
+Out[5]: 
+[{'id': 2,
+  'name': 'Samsung Phone',
+  'price': Decimal('450.00'),
+  'quantity': 20},
+ {'id': 3, 'name': 'Xiaomi Phone', 'price': Decimal('300.00'), 'quantity': 8}]
+
+In [6]: products_not_price_less_200 = Product.objects.exclude(Q(price__lt=200))
+   ...: list(products_not_price_less_200.values())
+   ...:
+Out[6]: 
+[{'id': 1, 'name': 'iPhone', 'price': Decimal('1200.00'), 'quantity': 5},
+ {'id': 2,
+  'name': 'Samsung Phone',
+  'price': Decimal('450.00'),
+  'quantity': 20},
+ {'id': 3, 'name': 'Xiaomi Phone', 'price': Decimal('300.00'), 'quantity': 8},
+ {'id': 7,
+  'name': 'Gaming Phone Ultra',
+  'price': Decimal('520.00'),
+  'quantity': 2}]
+
+In [7]: products1 = Product.objects.filter(Q(price__gt=50) | Q(quantity__lt=10))
+
+In [8]: products2 = Product.objects.filter(Q(name__icontains="phone") & Q(price__gte=100) & Q(price__lte=500))
+
+In [9]: products3 = Product.objects.exclude(Q(price__lt=200))
+
+In [10]: print(products1)
+<QuerySet [<Product: iPhone>, <Product: Samsung Phone>, <Product: Xiaomi Phone>, <Product: Headphones>, <Product: Gaming Phone Ultra>, <Product: Monitor>]>
+
+In [11]: print(prducts2)
+---------------------------------------------------------------------------
+NameError                                 Traceback (most recent call last)
+Cell In[11], line 1
+----> 1 print(prducts2)
+
+NameError: name 'prducts2' is not defined
+
+In [12]: print(products2)
+<QuerySet [<Product: Samsung Phone>, <Product: Xiaomi Phone>]>
+
+In [13]: print(products3)
+<QuerySet [<Product: iPhone>, <Product: Samsung Phone>, <Product: Xiaomi Phone>, <Product: Gaming Phone Ultra>]>
+
+In [14]: Product.objects.all().update(price=F('price') + 10)
+Out[14]: 10
+
+In [15]: products_gt_quantity = Product.objects.filter(price__gt=F('quantity'))
+    ...:
+
+In [16]: Product.objects.all().update(quantity=F('quantity') + 1)
+Out[16]: 10
