@@ -1,46 +1,404 @@
-from django.shortcuts import render
+from django.contrib.auth import login, authenticate, logout
+from django.contrib.auth.forms import UserCreationForm, AuthenticationForm
+from django.contrib.auth.decorators import login_required
+from django.shortcuts import render, redirect, get_object_or_404
+from django.http import JsonResponse, HttpResponse
+from django.views.decorators.csrf import csrf_exempt, ensure_csrf_cookie
+from django.contrib import messages
+from django.middleware.csrf import get_token
 from django.db.models import Q
-from .models import Product
+import pandas as pd
+import json
+import numpy as np
+import os
+from .models import CSVFile, AnalysisSession, Chart
+import traceback
+from django.core.files.storage import FileSystemStorage
 
+# Authentication Views
+def signup_view(request):
+    if request.user.is_authenticated:
+        return redirect('home')
+    
+    if request.method == 'POST':
+        form = UserCreationForm(request.POST)
+        if form.is_valid():
+            user = form.save()
+            login(request, user)
+            messages.success(request, 'Account created successfully!')
+            return redirect('home')
+        else:
+            messages.error(request, 'Please correct the errors below.')
+    else:
+        form = UserCreationForm()
+    
+    return render(request, 'auth/signup.html', {'form': form})
 
-def get_products(request):
-   
-    products_price_quantity = Product.objects.filter(
-        Q(price__gt=50) | Q(quantity__lt=10)
-    )
+def login_view(request):
+    if request.user.is_authenticated:
+        return redirect('home')
+    
+    if request.method == 'POST':
+        form = AuthenticationForm(request, data=request.POST)
+        if form.is_valid():
+            username = form.cleaned_data.get('username')
+            password = form.cleaned_data.get('password')
+            user = authenticate(username=username, password=password)
+            if user is not None:
+                login(request, user)
+                messages.success(request, f'Welcome back, {username}!')
+                next_url = request.GET.get('next', 'home')
+                return redirect(next_url)
+        else:
+            messages.error(request, 'Invalid username or password.')
+    else:
+        form = AuthenticationForm()
+    
+    return render(request, 'auth/login.html', {'form': form})
 
-    products_name_price_range = Product.objects.filter(
-        Q(name__icontains='phone') & Q(price__gte=100) & Q(price__lte=500)
-    )
+def logout_view(request):
+    logout(request)
+    messages.info(request, 'You have been logged out.')
+    return redirect('home')
 
-    products_not_price_less_200 = Product.objects.exclude(
-        Q(price__lt=200)
-    )
-
+@login_required
+def home(request):
+    recent_files = CSVFile.objects.filter(user=request.user).order_by('-uploaded_at')[:5]
+    recent_charts = Chart.objects.filter(user=request.user).order_by('-created_at')[:5]
+    
     context = {
-        'products_price_quantity': products_price_quantity,
-        'products_name_price_range': products_name_price_range,
-        'products_not_price_less_200': products_not_price_less_200,
+        'recent_files': recent_files,
+        'recent_charts': recent_charts,
     }
+    return render(request, 'home.html', context)
 
-    return render(request, 'products.html', context)
+@login_required
+@csrf_exempt
+def upload_csv(request):
+    if request.method == 'POST' and request.FILES.get('csv_file'):
+        csv_file = request.FILES['csv_file']
+        
+        try:
+            # Read CSV from uploaded file
+            df = pd.read_csv(csv_file)
+            
+            # Save file
+            fs = FileSystemStorage()
+            filename = fs.save(f'csv_files/{request.user.id}/{csv_file.name}', csv_file)
+            
+            # Detect column types
+            column_types = {}
+            for col in df.columns:
+                dtype = str(df[col].dtype)
+                if 'int' in dtype or 'float' in dtype:
+                    column_types[col] = 'numeric'
+                elif 'object' in dtype:
+                    try:
+                        pd.to_datetime(df[col], errors='raise')
+                        column_types[col] = 'datetime'
+                    except:
+                        unique_count = df[col].nunique()
+                        if unique_count < 20:
+                            column_types[col] = 'categorical'
+                        else:
+                            column_types[col] = 'text'
+                elif 'datetime' in dtype:
+                    column_types[col] = 'datetime'
+                else:
+                    column_types[col] = 'text'
+            
+            # Create database record with user
+            csv_record = CSVFile.objects.create(
+                user=request.user,
+                name=csv_file.name,
+                original_filename=csv_file.name,
+                file=filename,
+                size=csv_file.size,
+                rows=len(df),
+                columns=len(df.columns),
+                column_types=column_types
+            )
+            
+            # Create session with user
+            session = AnalysisSession.objects.create(
+                csv_file=csv_record,
+                user=request.user
+            )
+            
+            # Get sample data
+            sample_data = df.head(15).fillna('').to_dict(orient='records')
+            
+            return JsonResponse({
+                'success': True,
+                'file_id': csv_record.id,
+                'session_id': session.id,
+                'filename': csv_file.name,
+                'rows': len(df),
+                'columns': len(df.columns),
+                'sample_data': sample_data,
+                'column_types': column_types,
+                'columns_list': list(df.columns)
+            })
+            
+        except Exception as e:
+            traceback.print_exc()
+            return JsonResponse({'success': False, 'error': str(e)})
+    
+    return JsonResponse({'success': False, 'error': 'No file uploaded'})
 
+@login_required
+def analyze(request, session_id):
+    try:
+        session = get_object_or_404(AnalysisSession, id=session_id, user=request.user)
+        csv_file = session.csv_file
+        
+        # Ensure column_types is a dict
+        column_types = csv_file.column_types
+        if isinstance(column_types, str):
+            try:
+                column_types = json.loads(column_types)
+            except:
+                column_types = {}
+        
+        context = {
+            'csv_file': csv_file,
+            'session_id': session_id,
+            'filename': csv_file.name,
+            'rows': csv_file.rows,
+            'columns': csv_file.columns,
+            'column_types_json': json.dumps(column_types),  # Send as JSON
+            'csrf_token': get_token(request),  # Add CSRF token
+        }
+        return render(request, 'analyze.html', context)
+    except Exception as e:
+        traceback.print_exc()
+        return HttpResponse(f"Error: {e}")
 
+@login_required
+def dashboard(request, session_id):
+    try:
+        session = get_object_or_404(AnalysisSession, id=session_id, user=request.user)
+        charts = Chart.objects.filter(session=session, user=request.user)
+        
+        context = {
+            'session': session,
+            'charts': charts,
+            'csv_file': session.csv_file,
+        }
+        return render(request, 'dashboard.html', context)
+    except Exception as e:
+        traceback.print_exc()
+        return HttpResponse(f"Error: {e}")
 
-from django.db.models import F
+@login_required
+@csrf_exempt
+def create_chart(request):
+    if request.method == 'POST':
+        try:
+            data = json.loads(request.body)
+            session = get_object_or_404(AnalysisSession, id=data['session_id'], user=request.user)
+            
+            chart = Chart.objects.create(
+                session=session,
+                user=request.user,
+                title=data['title'],
+                chart_type=data['chart_type'],
+                x_column=data['x_column'],
+                y_column=data.get('y_column'),
+                config=data.get('config', {})
+            )
+            
+            return JsonResponse({'success': True, 'chart_id': chart.id})
+        except Exception as e:
+            traceback.print_exc()
+            return JsonResponse({'success': False, 'error': str(e)})
+    
+    return JsonResponse({'success': False, 'error': 'Invalid request'})
 
-def update_products(request):
-   
-    Product.objects.all().update(price=F('price') + 10)
+@login_required
+@csrf_exempt
+def delete_chart(request, chart_id):
+    if request.method == 'DELETE':
+        try:
+            chart = get_object_or_404(Chart, id=chart_id, user=request.user)
+            chart.delete()
+            return JsonResponse({'success': True, 'message': 'Chart deleted successfully'})
+        except Exception as e:
+            return JsonResponse({'success': False, 'error': str(e)})
+    elif request.method == 'POST':
+        try:
+            chart = get_object_or_404(Chart, id=chart_id, user=request.user)
+            chart.delete()
+            messages.success(request, 'Chart deleted successfully')
+            return redirect('my_charts')
+        except Exception as e:
+            messages.error(request, f'Error deleting chart: {e}')
+            return redirect('my_charts')
+    
+    return JsonResponse({'success': False, 'error': 'Invalid request method'})
 
-   
-    products_price_greater_quantity = Product.objects.filter(price__gt=F('quantity'))
-
-
-    Product.objects.all().update(quantity=F('quantity') + 1)
-
+@login_required
+def my_charts(request):
+    charts = Chart.objects.filter(user=request.user).order_by('-created_at')
+    sessions = AnalysisSession.objects.filter(user=request.user).distinct()
+    
     context = {
-        'products_price_greater_quantity': products_price_greater_quantity,
+        'charts': charts,
+        'sessions': sessions,
+        'total_charts': charts.count(),
     }
+    return render(request, 'my_charts.html', context)
 
-    return render(request, 'updated_products.html', context)
+@login_required
+def my_files(request):
+    files = CSVFile.objects.filter(user=request.user).order_by('-uploaded_at')
+    
+    context = {
+        'files': files,
+        'total_files': files.count(),
+        'total_rows': sum(f.rows for f in files),
+        'total_size': sum(f.size for f in files),
+    }
+    return render(request, 'my_files.html', context)
+
+@login_required
+@csrf_exempt
+def delete_file(request, file_id):
+    if request.method == 'DELETE':
+        try:
+            csv_file = get_object_or_404(CSVFile, id=file_id, user=request.user)
+            sessions = AnalysisSession.objects.filter(csv_file=csv_file)
+            for session in sessions:
+                Chart.objects.filter(session=session).delete()
+            sessions.delete()
+            
+            # Delete physical file
+            if csv_file.file and os.path.exists(csv_file.file.path):
+                os.remove(csv_file.file.path)
+            
+            csv_file.delete()
+            return JsonResponse({'success': True, 'message': 'File deleted successfully'})
+        except Exception as e:
+            return JsonResponse({'success': False, 'error': str(e)})
+    
+    return JsonResponse({'success': False, 'error': 'Invalid request method'})
+
+@login_required
+@csrf_exempt
+@ensure_csrf_cookie
+def get_column_data(request):
+    print(f"DEBUG: get_column_data called by user: {request.user}")
+    
+    if request.method == 'POST':
+        try:
+            # Get JSON data
+            if request.body:
+                data = json.loads(request.body)
+            else:
+                return JsonResponse({
+                    'success': False, 
+                    'error': 'No data provided'
+                })
+            
+            column_name = data.get('column')
+            file_id = data.get('file_id')
+            
+            print(f"DEBUG: Column: {column_name}, File ID: {file_id}")
+            
+            # Get the CSV file
+            csv_file = get_object_or_404(CSVFile, id=file_id, user=request.user)
+            print(f"DEBUG: Found CSV file: {csv_file.name}")
+            
+            # Read the CSV file
+            try:
+                df = pd.read_csv(csv_file.file.path)
+                print(f"DEBUG: DataFrame shape: {df.shape}")
+            except Exception as e:
+                print(f"DEBUG: Error reading CSV: {str(e)}")
+                return JsonResponse({
+                    'success': False, 
+                    'error': f'Error reading CSV: {str(e)}'
+                })
+            
+            # Check if column exists
+            if column_name not in df.columns:
+                print(f"DEBUG: Column '{column_name}' not found")
+                return JsonResponse({
+                    'success': False, 
+                    'error': f'Column "{column_name}" not found in file'
+                })
+            
+            # Get column data
+            column_series = df[column_name]
+            
+            # Prepare response data
+            column_data = {
+                'values': column_series.fillna('').astype(str).tolist()[:500],  # Increase limit
+                'unique_count': int(column_series.nunique()),
+                'missing_count': int(column_series.isnull().sum()),
+                'type': str(column_series.dtype)
+            }
+            
+            # Add statistics for numeric columns
+            if pd.api.types.is_numeric_dtype(column_series):
+                column_data['stats'] = {
+                    'mean': float(column_series.mean()),
+                    'median': float(column_series.median()),
+                    'std': float(column_series.std()),
+                    'min': float(column_series.min()),
+                    'max': float(column_series.max()),
+                    'q1': float(column_series.quantile(0.25)),
+                    'q3': float(column_series.quantile(0.75))
+                }
+            
+            print(f"DEBUG: Returning success response for column: {column_name}")
+            return JsonResponse({
+                'success': True, 
+                'data': column_data
+            })
+            
+        except json.JSONDecodeError as e:
+            print(f"DEBUG: JSON decode error: {str(e)}")
+            return JsonResponse({
+                'success': False, 
+                'error': 'Invalid JSON data'
+            })
+        except Exception as e:
+            print(f"DEBUG: General error: {str(e)}")
+            traceback.print_exc()
+            return JsonResponse({
+                'success': False, 
+                'error': str(e)
+            })
+    
+    print(f"DEBUG: Wrong method: {request.method}")
+    return JsonResponse({
+        'success': False, 
+        'error': 'Only POST requests are allowed'
+    })
+
+# Add API endpoint to get column list
+@login_required
+@csrf_exempt
+def get_columns(request, file_id):
+    try:
+        csv_file = get_object_or_404(CSVFile, id=file_id, user=request.user)
+        
+        # Read just the headers
+        df = pd.read_csv(csv_file.file.path, nrows=0)
+        
+        columns = list(df.columns)
+        
+        return JsonResponse({
+            'success': True,
+            'columns': columns,
+            'column_types': csv_file.column_types
+        })
+    except Exception as e:
+        traceback.print_exc()
+        return JsonResponse({'success': False, 'error': str(e)})
+
+# Add CSRF token endpoint for JavaScript
+@login_required
+def get_csrf_token(request):
+    return JsonResponse({'csrfToken': get_token(request)})

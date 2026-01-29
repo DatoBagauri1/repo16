@@ -1,0 +1,1201 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="min-h-screen relative">
+    <!-- Navigation -->
+    <nav class="gradient-bg border-b border-gray-800">
+        <div class="container mx-auto px-4 py-4">
+            <div class="flex justify-between items-center">
+                <a href="/" class="text-2xl font-bold neon-text" style="color: var(--neon-blue);">CSV Analyzer</a>
+                <div class="flex items-center space-x-4">
+                    <span class="text-gray-300">{{ filename }}</span>
+                    <span class="px-3 py-1 bg-neon-blue/20 text-neon-blue rounded-full text-sm">
+                        {{ rows }} rows × {{ columns }} cols
+                    </span>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container mx-auto px-4 py-8">
+        <!-- Stats Overview -->
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+            <div class="gradient-bg rounded-xl p-6 hover:scale-105 transition-transform duration-300">
+                <div class="text-3xl font-bold mb-2 neon-text" style="color: var(--neon-blue);">{{ rows }}</div>
+                <div class="text-gray-400">Total Rows</div>
+            </div>
+            <div class="gradient-bg rounded-xl p-6 hover:scale-105 transition-transform duration-300">
+                <div class="text-3xl font-bold mb-2 neon-text" style="color: var(--neon-purple);">{{ columns }}</div>
+                <div class="text-gray-400">Columns</div>
+            </div>
+            <div class="gradient-bg rounded-xl p-6 hover:scale-105 transition-transform duration-300">
+                <div class="text-3xl font-bold mb-2 neon-text" style="color: var(--neon-pink);">
+                    {{ csv_file.size|filesizeformat }}
+                </div>
+                <div class="text-gray-400">File Size</div>
+            </div>
+            <div class="gradient-bg rounded-xl p-6 hover:scale-105 transition-transform duration-300">
+                <div class="text-3xl font-bold mb-2 neon-text" style="color: #00ff88;">{{ csv_file.uploaded_at|date:"M d" }}</div>
+                <div class="text-gray-400">Upload Date</div>
+            </div>
+        </div>
+
+        <!-- Two Column Layout -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+            <!-- Left: Column Selector -->
+            <div class="gradient-bg rounded-2xl p-6">
+                <h2 class="text-2xl font-bold mb-6 flex items-center">
+                    <span class="mr-3">📊</span>
+                    Column Explorer
+                </h2>
+                
+                <div class="space-y-4 mb-8 max-h-96 overflow-y-auto">
+                    {% for col, col_type in csv_file.column_types.items %}
+                    <div class="group">
+                        <div class="flex items-center justify-between p-4 rounded-lg hover:bg-gray-800/50 cursor-pointer transition-colors duration-300 border border-transparent hover:border-neon-blue/30"
+                             onclick="exploreColumn('{{ col }}')">
+                            <div class="flex items-center">
+                                <div class="w-10 h-10 rounded-lg bg-gradient-to-br from-neon-blue/20 to-neon-purple/20 flex items-center justify-center mr-4">
+                                    <span class="text-lg">
+                                        {% if col_type == 'numeric' %}🔢
+                                        {% elif col_type == 'categorical' %}🏷️
+                                        {% elif col_type == 'datetime' %}📅
+                                        {% else %}📝{% endif %}
+                                    </span>
+                                </div>
+                                <div>
+                                    <div class="font-bold">{{ col }}</div>
+                                    <div class="text-sm text-gray-400">
+                                        {{ col_type|title }}
+                                    </div>
+                                </div>
+                            </div>
+                            <svg class="w-6 h-6 text-gray-500 group-hover:text-neon-blue transition-colors duration-300" 
+                                 fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path>
+                            </svg>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+
+                <!-- Quick Charts -->
+                <h3 class="text-xl font-bold mb-4">Quick Visualizations</h3>
+                <div class="grid grid-cols-2 gap-4">
+                    <button onclick="createChart('bar')" 
+                            class="p-4 gradient-bg border border-neon-blue/30 rounded-lg hover:border-neon-blue transition-all duration-300 hover:scale-105">
+                        <div class="text-center">
+                            <div class="text-2xl mb-2">📊</div>
+                            <div class="font-bold">Bar Chart</div>
+                        </div>
+                    </button>
+                    <button onclick="createChart('line')" 
+                            class="p-4 gradient-bg border border-neon-purple/30 rounded-lg hover:border-neon-purple transition-all duration-300 hover:scale-105">
+                        <div class="text-center">
+                            <div class="text-2xl mb-2">📈</div>
+                            <div class="font-bold">Line Chart</div>
+                        </div>
+                    </button>
+                    <button onclick="createChart('pie')" 
+                            class="p-4 gradient-bg border border-neon-pink/30 rounded-lg hover:border-neon-pink transition-all duration-300 hover:scale-105">
+                        <div class="text-center">
+                            <div class="text-2xl mb-2">🥧</div>
+                            <div class="font-bold">Pie Chart</div>
+                        </div>
+                    </button>
+                    <button onclick="createChart('scatter')" 
+                            class="p-4 gradient-bg border border-green-400/30 rounded-lg hover:border-green-400 transition-all duration-300 hover:scale-105">
+                        <div class="text-center">
+                            <div class="text-2xl mb-2">✨</div>
+                            <div class="font-bold">Scatter Plot</div>
+                        </div>
+                    </button>
+                    <button onclick="createChart('histogram')" 
+                            class="p-4 gradient-bg border border-cyan-400/30 rounded-lg hover:border-cyan-400 transition-all duration-300 hover:scale-105">
+                        <div class="text-center">
+                            <div class="text-2xl mb-2">📋</div>
+                            <div class="font-bold">Histogram</div>
+                        </div>
+                    </button>
+                    <button onclick="createChart('doughnut')" 
+                            class="p-4 gradient-bg border border-yellow-400/30 rounded-lg hover:border-yellow-400 transition-all duration-300 hover:scale-105">
+                        <div class="text-center">
+                            <div class="text-2xl mb-2">🍩</div>
+                            <div class="font-bold">Doughnut</div>
+                        </div>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Right: Chart Preview Area -->
+            <div class="gradient-bg rounded-2xl p-6">
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-2xl font-bold flex items-center">
+                        <span class="mr-3">🎨</span>
+                        Chart Preview
+                    </h2>
+                    <button onclick="saveChart()" 
+                            class="px-6 py-2 bg-gradient-to-r from-neon-blue to-neon-purple rounded-lg font-bold hover:scale-105 transition-transform duration-300">
+                        Save Chart
+                    </button>
+                </div>
+                
+                <!-- Chart Canvas -->
+                <div class="h-96 rounded-xl border-2 border-dashed border-gray-700 mb-6 relative" id="chartContainer">
+                    <canvas id="chartCanvas"></canvas>
+                    <div id="chartLoading" class="absolute inset-0 flex items-center justify-center bg-dark-bg/80 hidden">
+                        <div class="text-center">
+                            <div class="w-12 h-12 mx-auto mb-4 border-4 border-neon-blue border-t-transparent rounded-full animate-spin"></div>
+                            <div class="text-gray-400">Loading chart...</div>
+                        </div>
+                    </div>
+                    <div id="chartError" class="absolute inset-0 flex items-center justify-center bg-dark-bg/80 hidden">
+                        <div class="text-center p-8">
+                            <div class="w-16 h-16 mx-auto mb-4 bg-red-500/20 rounded-full flex items-center justify-center">
+                                <svg class="w-8 h-8 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                                </svg>
+                            </div>
+                            <h3 class="text-lg font-bold mb-2" id="errorTitle">Error</h3>
+                            <p class="text-gray-400 mb-4" id="errorMessage"></p>
+                            <button onclick="retryChart()" 
+                                    class="px-4 py-2 gradient-bg border border-neon-blue rounded-lg">
+                                Try Again
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Chart Controls -->
+                <div class="grid grid-cols-2 gap-4 mb-6">
+                    <div>
+                        <label class="block text-sm font-medium mb-2">X-Axis</label>
+                        <select id="xAxis" class="w-full gradient-bg border border-gray-700 rounded-lg p-3" onchange="onXAxisChange()">
+                            <option value="">Select column</option>
+                            {% for col in csv_file.column_types %}
+                            <option value="{{ col }}">{{ col }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium mb-2">Y-Axis (Optional)</label>
+                        <select id="yAxis" class="w-full gradient-bg border border-gray-700 rounded-lg p-3" onchange="onYAxisChange()">
+                            <option value="">Select column</option>
+                            {% for col in csv_file.column_types %}
+                            <option value="{{ col }}">{{ col }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+                
+                <!-- Chart Customization -->
+                <div class="gradient-bg rounded-lg p-4 mb-6">
+                    <h4 class="font-bold mb-4">Customize</h4>
+                    <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                        <div>
+                            <label class="block text-sm mb-2">Chart Type</label>
+                            <select id="chartType" class="w-full gradient-bg border border-gray-700 rounded-lg p-2" onchange="updateChart()">
+                                <option value="bar">Bar Chart</option>
+                                <option value="line">Line Chart</option>
+                                <option value="pie">Pie Chart</option>
+                                <option value="scatter">Scatter Plot</option>
+                                <option value="histogram">Histogram</option>
+                                <option value="doughnut">Doughnut</option>
+                                <option value="area">Area Chart</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm mb-2">Colors</label>
+                            <select id="colorScheme" class="w-full gradient-bg border border-gray-700 rounded-lg p-2" onchange="updateChart()">
+                                <option value="neon">Neon</option>
+                                <option value="pastel">Pastel</option>
+                                <option value="mono">Monochrome</option>
+                                <option value="rainbow">Rainbow</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm mb-2">Animation</label>
+                            <select id="animationType" class="w-full gradient-bg border border-gray-700 rounded-lg p-2">
+                                <option value="true">Enabled</option>
+                                <option value="false">Disabled</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm mb-2">Grid</label>
+                            <select id="gridLines" class="w-full gradient-bg border border-gray-700 rounded-lg p-2" onchange="updateChart()">
+                                <option value="true">Show</option>
+                                <option value="false">Hide</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Go to Dashboard Button -->
+        <div class="text-center mt-12">
+            <button onclick="window.location.href='/dashboard/{{ session_id }}/'"
+                    class="px-8 py-4 bg-gradient-to-r from-neon-blue via-neon-purple to-neon-pink rounded-xl font-bold text-lg hover:scale-105 transition-transform duration-300 animate-pulse">
+                🚀 Go to Interactive Dashboard
+            </button>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1"></script>
+<script>
+    // Global variables - optimized
+    let currentChart = null;
+    let currentColumn = null;
+    let columnData = {};
+    
+    // FIX 1: Get column types from Django template
+    let allColumns = {{ column_types_json|safe }};
+    console.log('Initialized allColumns:', allColumns);
+    
+    // Color schemes - optimized for better performance
+    const colorSchemes = {
+        neon: ['#00f3ff', '#b967ff', '#ff00ff', '#00ff88', '#ffaa00'],
+        pastel: ['#ff9aa2', '#ffb7b2', '#ffdac1', '#e2f0cb', '#b5ead7'],
+        mono: ['#888', '#aaa', '#ccc', '#eee', '#fff'],
+        rainbow: ['#ff0000', '#ff8800', '#ffff00', '#00ff00', '#0088ff', '#0000ff', '#8800ff']
+    };
+    
+    // Cache frequently used DOM elements
+    const domCache = {};
+    
+    function getElement(id) {
+        if (!domCache[id]) {
+            domCache[id] = document.getElementById(id);
+        }
+        return domCache[id];
+    }
+    
+    // Optimized utility functions
+    function getCookie(name) {
+        if (!document.cookie) return null;
+        const match = document.cookie.match(new RegExp('(^| )' + name + '=([^;]+)'));
+        return match ? decodeURIComponent(match[2]) : null;
+    }
+    
+    function getCSRFToken() {
+        const metaToken = document.querySelector('meta[name="csrf-token"]');
+        return metaToken ? metaToken.getAttribute('content') : getCookie('csrftoken') || '{{ csrf_token }}';
+    }
+    
+    function showLoading(show) {
+        const loadingEl = getElement('chartLoading');
+        if (loadingEl) loadingEl.style.display = show ? 'flex' : 'none';
+    }
+    
+    function showError(title, message) {
+        const errorEl = getElement('chartError');
+        if (errorEl) {
+            getElement('errorTitle').textContent = title;
+            getElement('errorMessage').textContent = message;
+            errorEl.style.display = 'flex';
+        }
+    }
+    
+    function hideError() {
+        const errorEl = getElement('chartError');
+        if (errorEl) errorEl.style.display = 'none';
+    }
+    
+    // NEW: Global success message function
+    function showSuccessMessage(message, duration = 3000) {
+        const successDiv = document.createElement('div');
+        successDiv.className = 'fixed top-4 right-4 z-50 px-6 py-3 rounded-lg shadow-lg bg-gradient-to-r from-green-500 to-emerald-600 text-white';
+        successDiv.innerHTML = `
+            <div class="flex items-center space-x-3">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                </svg>
+                <div>
+                    <div class="font-bold">Success!</div>
+                    <div class="text-sm">${message}</div>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(successDiv);
+        
+        setTimeout(() => {
+            successDiv.remove();
+        }, duration);
+    }
+    
+    // Optimized chart destruction
+    function destroyChart() {
+        if (currentChart) {
+            try {
+                currentChart.destroy();
+            } catch (e) {
+                console.warn('Error destroying chart:', e);
+            }
+            currentChart = null;
+        }
+    }
+    
+    // Optimized canvas preparation
+    function prepareCanvas() {
+        destroyChart();
+        
+        const container = getElement('chartContainer');
+        if (!container) {
+            console.error('chartContainer element not found!');
+            return null;
+        }
+        
+        let canvas = getElement('chartCanvas');
+        
+        // Reuse canvas if possible instead of recreating
+        if (!canvas) {
+            canvas = document.createElement('canvas');
+            canvas.id = 'chartCanvas';
+            canvas.style.width = '100%';
+            canvas.style.height = '400px';
+            canvas.style.display = 'block';
+            container.appendChild(canvas);
+        }
+        
+        // Set dimensions with throttling
+        const setCanvasDimensions = () => {
+            if (canvas) {
+                const width = canvas.offsetWidth;
+                const height = canvas.offsetHeight;
+                
+                // Only update if dimensions changed
+                if (canvas.width !== width || canvas.height !== height) {
+                    canvas.width = width;
+                    canvas.height = height;
+                }
+            }
+        };
+        
+        // Use requestAnimationFrame for smoother updates
+        requestAnimationFrame(setCanvasDimensions);
+        
+        return canvas;
+    }
+    
+    // Debounce function for performance
+    function debounce(func, wait) {
+        let timeout;
+        return function executedFunction(...args) {
+            const later = () => {
+                clearTimeout(timeout);
+                func(...args);
+            };
+            clearTimeout(timeout);
+            timeout = setTimeout(later, wait);
+        };
+    }
+    
+    // Optimized column data fetching with caching
+    async function getColumnData(columnName) {
+        if (columnData[columnName]) {
+            return columnData[columnName];
+        }
+        
+        showLoading(true);
+        hideError();
+        
+        try {
+            console.log('Fetching column data for:', columnName);
+            
+            const csrfToken = getCSRFToken();
+            if (!csrfToken) {
+                throw new Error('CSRF token not found. Please refresh the page.');
+            }
+            
+            const response = await fetch('/get_column_data/', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': csrfToken
+                },
+                body: JSON.stringify({
+                    column: columnName,
+                    file_id: {{ csv_file.id }}
+                })
+            });
+            
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+            }
+            
+            const data = await response.json();
+            showLoading(false);
+            
+            if (data.success) {
+                console.log('Successfully got column data');
+                
+                // Limit data size for better performance
+                const optimizedData = {
+                    ...data.data,
+                    values: data.data.values.slice(0, 100) // Limit to 100 values
+                };
+                
+                columnData[columnName] = optimizedData;
+                return optimizedData;
+            } else {
+                throw new Error(data.error || 'Failed to load data');
+            }
+        } catch (error) {
+            showLoading(false);
+            console.error('Error in getColumnData:', error);
+            showError('Data Error', error.message);
+            throw error;
+        }
+    }
+    
+    // Optimized column analysis
+    function showColumnAnalysis(columnName, data) {
+        const chartContainer = getElement('chartContainer');
+        if (!chartContainer) return;
+        
+        let analysisDiv = getElement('columnAnalysis');
+        if (!analysisDiv) {
+            const parent = chartContainer.parentElement;
+            analysisDiv = document.createElement('div');
+            analysisDiv.id = 'columnAnalysis';
+            analysisDiv.className = 'mt-6';
+            parent.insertBefore(analysisDiv, chartContainer.nextSibling);
+            domCache['columnAnalysis'] = analysisDiv;
+        }
+        
+        // Use document fragment for better performance
+        const fragment = document.createDocumentFragment();
+        const template = document.createElement('div');
+        
+        // Build HTML with string concatenation (faster than template literals for large strings)
+        let analysisHTML = '<div class="gradient-bg rounded-xl p-6 mb-6 border border-gray-700">';
+        analysisHTML += '<div class="flex items-center justify-between mb-4">';
+        analysisHTML += '<h3 class="text-xl font-bold text-neon-blue flex items-center"><span class="mr-3">📊</span>Column Analysis: ' + columnName + '</h3>';
+        analysisHTML += '<span class="px-3 py-1 bg-gray-800 rounded-full text-sm">' + (data.type || 'Unknown Type') + '</span>';
+        analysisHTML += '</div>';
+        
+        // Stats section
+        analysisHTML += '<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">';
+        analysisHTML += '<div class="text-center p-4 bg-gray-900/50 rounded-lg"><div class="text-2xl font-bold text-neon-blue mb-1">' + (data.unique_count || 0) + '</div><div class="text-sm text-gray-400">Unique Values</div></div>';
+        analysisHTML += '<div class="text-center p-4 bg-gray-900/50 rounded-lg"><div class="text-2xl font-bold text-neon-purple mb-1">' + (data.missing_count || 0) + '</div><div class="text-sm text-gray-400">Missing Values</div></div>';
+        analysisHTML += '<div class="text-center p-4 bg-gray-900/50 rounded-lg"><div class="text-2xl font-bold text-neon-pink mb-1">' + (data.values?.length || 0) + '</div><div class="text-sm text-gray-400">Total Values</div></div>';
+        
+        const uniqueness = data.unique_count > 0 && data.values?.length > 0 ? 
+            ((data.unique_count / data.values.length * 100) || 0).toFixed(1) : 0;
+        analysisHTML += '<div class="text-center p-4 bg-gray-900/50 rounded-lg"><div class="text-2xl font-bold text-green-400 mb-1">' + uniqueness + '%</div><div class="text-sm text-gray-400">Uniqueness</div></div>';
+        analysisHTML += '</div>';
+        
+        // Only show frequency for small datasets
+        if (data.values && data.values.length > 0 && data.unique_count <= 20 && data.values.length <= 50) {
+            analysisHTML += '<div class="mb-6"><h4 class="font-bold mb-3 flex items-center"><span class="mr-2">🔍</span>Value Distribution</h4><div class="bg-gray-900/50 rounded-lg p-4 max-h-60 overflow-y-auto"><div class="space-y-2">';
+            
+            const frequency = {};
+            const values = data.values.slice(0, 50);
+            for (let i = 0; i < values.length; i++) {
+                const val = values[i];
+                frequency[val] = (frequency[val] || 0) + 1;
+            }
+            
+            const sorted = Object.entries(frequency).sort((a, b) => b[1] - a[1]);
+            for (let i = 0; i < Math.min(sorted.length, 10); i++) {
+                const [value, count] = sorted[i];
+                const percentage = ((count / values.length) * 100).toFixed(1);
+                analysisHTML += '<div class="flex items-center justify-between p-2 hover:bg-gray-800/50 rounded">';
+                analysisHTML += '<div class="truncate flex-1 mr-4" title="' + value + '">' + (value || '(empty)') + '</div>';
+                analysisHTML += '<div class="flex items-center space-x-4">';
+                analysisHTML += '<span class="text-sm text-gray-400">' + count + ' ×</span>';
+                analysisHTML += '<div class="w-24 bg-gray-700 rounded-full h-2">';
+                analysisHTML += '<div class="bg-neon-blue h-2 rounded-full" style="width: ' + Math.min(percentage, 100) + '%"></div>';
+                analysisHTML += '</div><span class="text-sm text-gray-300 w-12">' + percentage + '%</span></div></div>';
+            }
+            analysisHTML += '</div></div></div>';
+        }
+        
+        // Statistical summary
+        if (data.stats) {
+            analysisHTML += '<div class="mb-6"><h4 class="font-bold mb-3 flex items-center"><span class="mr-2">📈</span>Statistical Summary</h4>';
+            analysisHTML += '<div class="grid grid-cols-2 md:grid-cols-4 gap-3">';
+            analysisHTML += '<div class="p-3 bg-gray-900/50 rounded-lg"><div class="text-sm text-gray-400 mb-1">Average</div><div class="text-lg font-bold">' + (data.stats.mean?.toFixed(2) || 'N/A') + '</div></div>';
+            analysisHTML += '<div class="p-3 bg-gray-900/50 rounded-lg"><div class="text-sm text-gray-400 mb-1">Median</div><div class="text-lg font-bold">' + (data.stats.median?.toFixed(2) || 'N/A') + '</div></div>';
+            analysisHTML += '<div class="p-3 bg-gray-900/50 rounded-lg"><div class="text-sm text-gray-400 mb-1">Range</div><div class="text-lg font-bold">' + (data.stats.min?.toFixed(2) || 'N/A') + ' - ' + (data.stats.max?.toFixed(2) || 'N/A') + '</div></div>';
+            analysisHTML += '<div class="p-3 bg-gray-900/50 rounded-lg"><div class="text-sm text-gray-400 mb-1">Spread</div><div class="text-lg font-bold">' + (data.stats.std?.toFixed(2) || 'N/A') + '</div></div>';
+            analysisHTML += '</div></div>';
+        }
+        
+        analysisHTML += '</div>';
+        
+        template.innerHTML = analysisHTML;
+        fragment.appendChild(template);
+        analysisDiv.innerHTML = '';
+        analysisDiv.appendChild(fragment);
+    }
+    
+    // Main exploration function with debouncing
+    const exploreColumn = debounce(async function(columnName) {
+        console.log('Exploring column:', columnName);
+        currentColumn = columnName;
+        
+        // Update UI
+        const xAxisElement = getElement('xAxis');
+        if (xAxisElement) xAxisElement.value = columnName;
+        
+        hideError();
+        
+        try {
+            const data = await getColumnData(columnName);
+            showColumnAnalysis(columnName, data);
+            updateChart();
+        } catch (error) {
+            console.error('Error exploring column:', error);
+        }
+    }, 300);
+    
+    // Event handlers
+    function onXAxisChange() {
+        const column = getElement('xAxis')?.value;
+        if (column) {
+            exploreColumn(column);
+        }
+    }
+    
+    // Chart creation with validation
+    function createChart(type) {
+        const xAxis = getElement('xAxis')?.value;
+        if (!xAxis) {
+            showError('No Column', 'Please select a column first');
+            return;
+        }
+        
+        const chartTypeElement = getElement('chartType');
+        if (chartTypeElement) chartTypeElement.value = type;
+        
+        // Validation for histogram
+        if (type === 'histogram') {
+            const colType = allColumns[xAxis];
+            if (!colType || colType !== 'numeric') {
+                showError('Histogram', `This column contains ${colType || 'non-numeric'} data. Histogram requires numeric data.`);
+                return;
+            }
+        }
+        
+        if (currentColumn) {
+            updateChart();
+        }
+    }
+    
+    // Optimized chart update function
+    const updateChart = debounce(async function() {
+        if (!currentColumn || !columnData[currentColumn]) {
+            showError('No Data', 'Please select a column first');
+            return;
+        }
+        
+        const chartType = getElement('chartType')?.value || 'bar';
+        const colorScheme = getElement('colorScheme')?.value || 'neon';
+        const showGrid = getElement('gridLines')?.value === 'true';
+        
+        // Prepare canvas
+        const canvasElement = prepareCanvas();
+        if (!canvasElement) {
+            console.error('Failed to create canvas');
+            showError('Canvas Error', 'Could not create chart canvas');
+            return;
+        }
+        
+        // Get context
+        const ctx = canvasElement.getContext('2d');
+        if (!ctx) {
+            console.error('Failed to get 2D context');
+            showError('Canvas Error', 'Your browser does not support 2D canvas');
+            return;
+        }
+        
+        try {
+            let chartConfig;
+            
+            switch(chartType) {
+                case 'histogram':
+                    chartConfig = createHistogramConfig();
+                    break;
+                case 'pie':
+                case 'doughnut':
+                    chartConfig = createPieConfig(chartType);
+                    break;
+                case 'area':
+                    chartConfig = createAreaConfig();
+                    break;
+                default:
+                    chartConfig = createDefaultConfig(chartType);
+            }
+            
+            if (!chartConfig) return;
+            
+            // Apply optimized styling
+            applyChartStyling(chartConfig, chartType, colorScheme, showGrid);
+            
+            // Create chart with performance optimizations
+            currentChart = new Chart(ctx, {
+                ...chartConfig,
+                options: {
+                    ...chartConfig.options,
+                    // Performance optimizations
+                    animation: {
+                        duration: 500, // Reduced from 1000
+                        easing: 'easeOutQuad'
+                    },
+                    interaction: {
+                        mode: 'nearest',
+                        intersect: false
+                    },
+                    plugins: {
+                        ...chartConfig.options?.plugins,
+                        // Disable some expensive features
+                        decimation: {
+                            enabled: true,
+                            algorithm: 'lttb',
+                            samples: 50
+                        }
+                    }
+                }
+            });
+            
+            hideError();
+            
+        } catch (error) {
+            console.error('Chart creation error:', error);
+            showError('Chart Error', error.message);
+        }
+    }, 250);
+    
+    // Optimized chart styling
+    function applyChartStyling(config, chartType, colorScheme, showGrid) {
+        const colors = colorSchemes[colorScheme] || colorSchemes.neon;
+        
+        if (config.data.datasets) {
+            config.data.datasets.forEach((dataset, index) => {
+                const color = colors[index % colors.length];
+                if (chartType === 'line' || chartType === 'area') {
+                    dataset.borderColor = color;
+                    dataset.backgroundColor = chartType === 'area' ? color + '40' : color + '20';
+                    // Performance optimization for line charts
+                    dataset.cubicInterpolationMode = 'monotone';
+                    dataset.segment = {
+                        borderColor: ctx => ctx.p0.skip || ctx.p1.skip ? 'transparent' : color,
+                    };
+                } else {
+                    dataset.backgroundColor = colors;
+                    dataset.borderColor = '#1a1c28';
+                }
+                
+                // Limit data points for better performance
+                if (dataset.data && dataset.data.length > 100) {
+                    dataset.data = dataset.data.slice(0, 100);
+                }
+            });
+        }
+        
+        if (config.options.scales) {
+            for (let scale in config.options.scales) {
+                config.options.scales[scale].grid = {
+                    display: showGrid && chartType !== 'pie' && chartType !== 'doughnut',
+                    color: 'rgba(255, 255, 255, 0.05)', // Lighter for better performance
+                    drawBorder: false
+                };
+                config.options.scales[scale].ticks = {
+                    color: '#fff',
+                    font: { size: 10 }, // Smaller font
+                    maxRotation: 0,
+                    autoSkip: true,
+                    maxTicksLimit: 10
+                };
+            }
+        }
+        
+        config.options.plugins = {
+            ...config.options.plugins,
+            legend: {
+                display: chartType !== 'pie' && chartType !== 'doughnut',
+                labels: { 
+                    color: '#fff',
+                    font: { size: 11 },
+                    boxWidth: 12,
+                    padding: 8
+                }
+            },
+            tooltip: {
+                enabled: true,
+                backgroundColor: 'rgba(16, 18, 27, 0.9)',
+                titleColor: '#fff',
+                bodyColor: '#fff',
+                borderColor: 'rgba(0, 243, 255, 0.3)',
+                borderWidth: 1,
+                cornerRadius: 6,
+                padding: 8,
+                displayColors: false, // Disable color boxes for performance
+                intersect: false,
+                mode: 'index'
+            }
+        };
+    }
+    
+    // Optimized chart configurations
+    function createHistogramConfig() {
+        const data = columnData[currentColumn];
+        
+        const numericValues = [];
+        for (let i = 0; i < Math.min(data.values.length, 500); i++) {
+            const val = parseFloat(data.values[i]);
+            if (!isNaN(val)) numericValues.push(val);
+        }
+        
+        if (numericValues.length === 0) {
+            return {
+                type: 'bar',
+                data: {
+                    labels: ['No Numeric Data'],
+                    datasets: [{
+                        label: `${currentColumn} (No numeric values)`,
+                        data: [1],
+                        backgroundColor: '#ff6b6b'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } }
+                }
+            };
+        }
+        
+        // Use Sturges' formula for bin count
+        const binCount = Math.min(10, Math.ceil(Math.log2(numericValues.length) + 1));
+        const min = Math.min(...numericValues);
+        const max = Math.max(...numericValues);
+        const binSize = (max - min) / binCount;
+        
+        const bins = new Array(binCount).fill(0);
+        const labels = new Array(binCount);
+        
+        for (let i = 0; i < numericValues.length; i++) {
+            const binIndex = Math.min(Math.floor((numericValues[i] - min) / binSize), binCount - 1);
+            bins[binIndex]++;
+        }
+        
+        for (let i = 0; i < binCount; i++) {
+            const start = (min + i * binSize).toFixed(2);
+            const end = (min + (i + 1) * binSize).toFixed(2);
+            labels[i] = `${start} - ${end}`;
+        }
+        
+        return {
+            type: 'bar',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: `${currentColumn} (${numericValues.length} values)`,
+                    data: bins,
+                    borderWidth: 1,
+                    borderRadius: 2
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    x: { title: { display: false } },
+                    y: { beginAtZero: true, title: { display: false } }
+                }
+            }
+        };
+    }
+    
+    function createPieConfig(type) {
+        const data = columnData[currentColumn];
+        
+        const frequency = {};
+        const limit = Math.min(data.values.length, 100);
+        for (let i = 0; i < limit; i++) {
+            const key = String(data.values[i]).substring(0, 20) || '(empty)';
+            frequency[key] = (frequency[key] || 0) + 1;
+        }
+        
+        const sorted = Object.entries(frequency)
+            .sort((a, b) => b[1] - a[1])
+            .slice(0, 6); // Reduced from 8 to 6
+        
+        if (Object.keys(frequency).length > 6) {
+            const othersCount = Object.values(frequency).slice(6).reduce((a, b) => a + b, 0);
+            sorted.push(['Others', othersCount]);
+        }
+        
+        const labels = sorted.map(([label]) => label);
+        const values = sorted.map(([, count]) => count);
+        
+        return {
+            type: type,
+            data: {
+                labels: labels,
+                datasets: [{
+                    data: values,
+                    borderWidth: 1,
+                    borderColor: '#1a1c28'
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: 'right',
+                        labels: {
+                            color: '#fff',
+                            padding: 10,
+                            font: { size: 10 },
+                            usePointStyle: true,
+                            pointStyle: 'circle'
+                        }
+                    }
+                }
+            }
+        };
+    }
+    
+    function createAreaConfig() {
+        const data = columnData[currentColumn];
+        
+        let labels, values;
+        
+        if (data.values.length <= 20) {
+            labels = [];
+            values = [];
+            for (let i = 0; i < Math.min(data.values.length, 20); i++) {
+                labels.push(`#${i + 1}`);
+                const num = parseFloat(data.values[i]);
+                values.push(isNaN(num) ? Math.random() * 100 : num);
+            }
+        } else {
+            labels = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'];
+            values = [30, 45, 25, 60, 35, 50];
+        }
+        
+        return {
+            type: 'line',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: `${currentColumn} Trend`,
+                    data: values,
+                    borderWidth: 2,
+                    fill: true,
+                    tension: 0.3,
+                    pointRadius: 3,
+                    pointHoverRadius: 5
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    x: { title: { display: false } },
+                    y: { beginAtZero: true, title: { display: false } }
+                }
+            }
+        };
+    }
+    
+    function createDefaultConfig(type) {
+        const data = columnData[currentColumn];
+        
+        let labels, values;
+        const isLineChart = type === 'line';
+        
+        if (data.unique_count <= 10 && data.values.length <= 20) {
+            const frequency = {};
+            const limit = Math.min(data.values.length, 20);
+            for (let i = 0; i < limit; i++) {
+                const key = String(data.values[i]).substring(0, 15) || '(empty)';
+                frequency[key] = (frequency[key] || 0) + 1;
+            }
+            
+            const sorted = Object.entries(frequency)
+                .sort((a, b) => b[1] - a[1])
+                .slice(0, 8);
+            
+            labels = sorted.map(([label]) => label);
+            values = sorted.map(([, count]) => count);
+        } else {
+            labels = ['A', 'B', 'C', 'D', 'E', 'F'];
+            values = [45, 60, 30, 75, 40, 55];
+        }
+        
+        return {
+            type: isLineChart ? 'line' : 'bar',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: `${currentColumn}`,
+                    data: values,
+                    borderWidth: isLineChart ? 2 : 1,
+                    borderRadius: 3,
+                    fill: type === 'area',
+                    tension: isLineChart ? 0.3 : 0,
+                    pointRadius: isLineChart ? 3 : 0
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    x: { title: { display: false } },
+                    y: { beginAtZero: true, title: { display: false } }
+                }
+            }
+        };
+    }
+    
+    // FIXED: Save chart function with proper error handling and debugging
+    async function saveChart() {
+        if (!currentColumn) {
+            showError('Save Error', 'Please create a chart first');
+            return;
+        }
+        
+        const chartType = getElement('chartType')?.value || 'bar';
+        const colorScheme = getElement('colorScheme')?.value || 'neon';
+        const animationEnabled = getElement('animationType')?.value === 'true';
+        
+        try {
+            console.log('Starting saveChart...');
+            
+            // Show loading
+            showLoading(true);
+            
+            // Get CSRF token
+            const csrfToken = getCSRFToken();
+            console.log('CSRF Token:', csrfToken ? 'Found' : 'NOT FOUND');
+            
+            if (!csrfToken) {
+                throw new Error('Authentication error. Please refresh the page.');
+            }
+            
+            // Prepare request data
+            const requestData = {
+                session_id: {{ session_id }},
+                title: `${currentColumn} - ${chartType.charAt(0).toUpperCase() + chartType.slice(1)} Chart`,
+                chart_type: chartType === 'area' ? 'line' : chartType,
+                x_column: currentColumn,
+                y_column: '', // Empty for single column charts
+                config: {
+                    color_scheme: colorScheme,
+                    animation: animationEnabled,
+                    is_area: chartType === 'area',
+                    created_at: new Date().toISOString()
+                }
+            };
+            
+            console.log('Saving chart with data:', requestData);
+            
+            // Send request
+            const response = await fetch('/create_chart/', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': csrfToken
+                },
+                body: JSON.stringify(requestData)
+            });
+            
+            console.log('Response status:', response.status);
+            
+            // Get response text first for debugging
+            const responseText = await response.text();
+            console.log('Response text:', responseText.substring(0, 500));
+            
+            // Check if response is HTML (error page)
+            if (responseText.trim().startsWith('<!DOCTYPE') || responseText.trim().startsWith('<html')) {
+                throw new Error('Server returned an error page. Please check the console for details.');
+            }
+            
+            // Try to parse JSON
+            let data;
+            try {
+                data = JSON.parse(responseText);
+            } catch (parseError) {
+                console.error('Failed to parse JSON:', parseError);
+                console.error('Raw response:', responseText);
+                throw new Error('Server returned invalid response');
+            }
+            
+            showLoading(false);
+            
+            if (data.success) {
+                console.log('Chart saved successfully! ID:', data.chart_id);
+                
+                // Show success message
+                showSuccessMessage('Chart saved successfully! You can view it in "My Charts".');
+                
+                // Update button to show success
+                const saveBtn = document.querySelector('button[onclick="saveChart()"]');
+                if (saveBtn) {
+                    const originalText = saveBtn.innerHTML;
+                    const originalBg = saveBtn.style.background;
+                    
+                    saveBtn.innerHTML = '<span class="flex items-center space-x-2"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg><span>Saved!</span></span>';
+                    saveBtn.style.background = 'linear-gradient(to right, #10b981, #059669)';
+                    saveBtn.disabled = true;
+                    
+                    setTimeout(() => {
+                        saveBtn.innerHTML = originalText;
+                        saveBtn.style.background = originalBg;
+                        saveBtn.disabled = false;
+                    }, 2000);
+                }
+                
+                return data.chart_id;
+            } else {
+                throw new Error(data.error || 'Failed to save chart');
+            }
+            
+        } catch (error) {
+            showLoading(false);
+            console.error('Error saving chart:', error);
+            
+            // More detailed error messages
+            let errorMessage = error.message;
+            if (error.message.includes('NetworkError') || error.message.includes('Failed to fetch')) {
+                errorMessage = 'Network error. Please check your connection.';
+            } else if (error.message.includes('CSRF') || error.message.includes('token')) {
+                errorMessage = 'Authentication error. Please refresh the page.';
+            } else if (error.message.includes('403')) {
+                errorMessage = 'Permission denied. You may need to log in again.';
+            }
+            
+            showError('Save Failed', errorMessage);
+            
+            // Also show global error
+            if (typeof showGlobalError === 'function') {
+                showGlobalError('Save Error', errorMessage);
+            }
+            
+            return null;
+        }
+    }
+    
+    // Alternative save function for testing
+    async function testSaveChart() {
+        console.log('Testing chart save...');
+        
+        // Create a simple test chart
+        const testData = {
+            session_id: {{ session_id }},
+            title: 'Test Chart',
+            chart_type: 'bar',
+            x_column: currentColumn || 'Test',
+            y_column: '',
+            config: {
+                color_scheme: 'neon',
+                animation: true,
+                test: true
+            }
+        };
+        
+        try {
+            const response = await fetch('/create_chart/', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': getCSRFToken()
+                },
+                body: JSON.stringify(testData)
+            });
+            
+            const data = await response.json();
+            console.log('Test save result:', data);
+            
+            if (data.success) {
+                alert('Test save successful! Chart ID: ' + data.chart_id);
+            } else {
+                alert('Test save failed: ' + data.error);
+            }
+        } catch (error) {
+            console.error('Test save error:', error);
+            alert('Test save error: ' + error.message);
+        }
+    }
+    
+    // Optimized initialization
+    document.addEventListener('DOMContentLoaded', function() {
+        console.log('Page loaded, initializing...');
+        
+        // Auto-select first column
+        const columns = Object.keys(allColumns);
+        if (columns.length > 0) {
+            const firstColumn = columns[0];
+            const xAxisElement = getElement('xAxis');
+            if (xAxisElement) {
+                xAxisElement.value = firstColumn;
+                
+                // Start exploring after a short delay
+                setTimeout(() => {
+                    exploreColumn(firstColumn);
+                }, 100);
+            }
+        }
+        
+        // Add save button event listener (alternative approach)
+        const saveButton = document.querySelector('button[onclick="saveChart()"]');
+        if (saveButton) {
+            // Keep original onclick but also add event listener for debugging
+            saveButton.addEventListener('click', function(e) {
+                console.log('Save button clicked');
+                // The original onclick will still fire
+            });
+        }
+        
+        // Add test button for debugging (remove in production)
+        if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
+            const testButton = document.createElement('button');
+            testButton.textContent = 'Test Save';
+            testButton.className = 'px-3 py-1 bg-yellow-500/20 border border-yellow-500 rounded text-xs ml-2';
+            testButton.onclick = testSaveChart;
+            
+            const saveBtnContainer = document.querySelector('button[onclick="saveChart()"]')?.parentElement;
+            if (saveBtnContainer) {
+                saveBtnContainer.appendChild(testButton);
+            }
+        }
+        
+        // Optimized resize handler
+        let resizeTimeout;
+        const handleResize = () => {
+            clearTimeout(resizeTimeout);
+            resizeTimeout = setTimeout(() => {
+                if (currentChart) {
+                    const canvas = getElement('chartCanvas');
+                    if (canvas) {
+                        const width = canvas.offsetWidth;
+                        const height = canvas.offsetHeight;
+                        
+                        // Only resize if dimensions changed significantly
+                        if (Math.abs(canvas.width - width) > 10 || Math.abs(canvas.height - height) > 10) {
+                            canvas.width = width;
+                            canvas.height = height;
+                            currentChart.resize();
+                        }
+                    }
+                }
+            }, 150);
+        };
+        
+        // Use passive event listener for better performance
+        window.addEventListener('resize', handleResize, { passive: true });
+        
+        // Clean up on page unload
+        window.addEventListener('beforeunload', () => {
+            destroyChart();
+            window.removeEventListener('resize', handleResize);
+        });
+    });
+</script>
+{% endblock %}

@@ -1,0 +1,43 @@
+Python 3.12.10 (tags/v3.12.10:0cc8128, Apr  8 2025, 12:21:36) [MSC v.1943 64 bit (AMD64)]      
+Type 'copyright', 'credits' or 'license' for more information
+IPython 9.5.0 -- An enhanced Interactive Python. Type '?' for help.
+Tip: Use `--theme`, or the `%colors` magic to change IPython's themes and colors.
+Ctrl click to launch VS Code Native REPL
+Ctrl click to launch VS Code Native REPL
+
+In [1]: from app1.models import Product
+
+In [2]: from django.db.models import Q,F
+
+In [3]: Product.objects.order_by('price')
+Out[3]: <QuerySet [<Product: Charger>, <Product: Phone Case>, <Product: Mouse>, <Product: Keyboard>, <Product: Headphones>, <Product: Monitor>, <Product: Xiaomi Phone>, <Product: Samsung Phone>, <Product: Gaming Phone Ultra>, <Product: iPhone>]>
+
+In [4]: Product.objects.order_by('price')[:5]
+Out[4]: <QuerySet [<Product: Charger>, <Product: Phone Case>, <Product: Mouse>, <Product: Keyboard>, <Product: Headphones>]>
+
+In [5]: Product.objects.filter(Q(price__gt=300)).order_by('price')
+Out[5]: <QuerySet [<Product: Xiaomi Phone>, <Product: Samsung Phone>, <Product: Gaming Phone Ultra>, <Product: iPhone>]>
+
+In [6]: Product.objects.values('price','quantity')
+Out[6]: <QuerySet [{'price': Decimal('1210.00'), 'quantity': 6}, {'price': Decimal('460.00'), 'quantity': 21}, {'price': Decimal('310.00'), 'quantity': 9}, {'price': Decimal('90.00'), 'quantity': 4}, {'price': Decimal('50.00'), 'quantity': 16}, {'price': Decimal('35.00'), 'quantity': 51}, {'price': Decimal('530.00'), 'quantity': 3}, {'price': Decimal('160.00'), 'quantity': 8}, {'price': Decimal('20.00'), 'quantity': 101}, {'price': Decimal('22.00'), 'quantity': 201}]>   
+
+In [7]: Product.objects.filter(price__range=[100, 500])
+   ...:
+Out[7]: <QuerySet [<Product: Samsung Phone>, <Product: Xiaomi Phone>, <Product: Monitor>]>     
+
+In [8]: Product.objects.filter(Q(name__startswith='A') | Q(name__startswith='The'))
+Out[8]: <QuerySet []>
+
+n [10]: Product.objects.filter(
+    ...:     Q(price__gt=200) | Q(quantity__lt=10)
+    ...: )
+Out[10]: <QuerySet [<Product: iPhone>, <Product: Samsung Phone>, <Product: Xiaomi Phone>, <Product: Headphones>, <Product: Gaming Phone Ultra>, <Product: Monitor>]>
+
+In [12]: Product.objects.filter(Q(price__lt=300) | Q(quantity__gt=1))  
+Out[12]: <QuerySet [<Product: iPhone>, <Product: Samsung Phone>, <Product: Xiaomi Phone>, <Product: Headphones>, <Product: Keyboard>, <Product: Mouse>, <Product: Gaming Phone Ultra>, <Product: Monitor>, <Product: Charger>, <Product: Phone Case>]>
+
+In [13]: Product.objects.filter(price__gt=F('quantity'))
+Out[13]: <QuerySet [<Product: iPhone>, <Product: Samsung Phone>, <Product: Xiaomi Phone>, <Product: Headphones>, <Product: Keyboard>, <Product: Gaming Phone Ultra>, <Product: Monitor>]>
+
+In [6]: Product.objects.update(quantity=F('quantity') + 1)
+Out[6]: 10
